@@ -73,37 +73,27 @@ function draw() {
 draw();
 
 
-/*
- * Real classical recording: Tchaikovsky — Swan Lake, Waltz.
- * Playback begins only after the visitor presses the sound button.
- */
 const bgMusic = $('#bgMusic');
+const sound = $('#sound');
 bgMusic.volume = 0.38;
-
-async function startMusic() {
-  try {
-    await bgMusic.play();
-    $('#sound span').textContent = 'МУЗЫКА ВКЛ.';
-    $('#sound').setAttribute('aria-label', 'Выключить музыку');
-  } catch (error) {
-    console.error('Не удалось запустить классическую запись:', error);
-    $('#sound span').textContent = 'НЕ УДАЛОСЬ ВКЛ.';
-  }
+let manuallyMuted = false;
+function syncMusic() {
+  const playing = !bgMusic.paused && !bgMusic.ended;
+  sound.querySelector('span').textContent = playing ? 'МУЗЫКА ВКЛ.' : 'МУЗЫКА ВЫКЛ.';
+  sound.setAttribute('aria-label', playing ? 'Выключить музыку' : 'Включить музыку');
+  sound.setAttribute('aria-pressed', String(playing));
 }
-
-function stopMusic() {
-  bgMusic.pause();
-  $('#sound span').textContent = 'МУЗЫКА ВЫКЛ.';
-  $('#sound').setAttribute('aria-label', 'Включить музыку');
+function startMusic() {
+  bgMusic.play().catch(error => { console.warn(error); syncMusic(); });
 }
-
-$('#sound').addEventListener('click', async () => {
-  const button = $('#sound');
-  button.disabled = true;
-  try {
-    if (!bgMusic.paused) stopMusic();
-    else await startMusic();
-  } finally {
-    button.disabled = false;
-  }
+bgMusic.addEventListener('play', syncMusic);
+bgMusic.addEventListener('pause', syncMusic);
+bgMusic.addEventListener('error', syncMusic);
+sound.addEventListener('click', () => {
+  if (!bgMusic.paused) { manuallyMuted = true; bgMusic.pause(); }
+  else { manuallyMuted = false; startMusic(); }
 });
+$('#openInvite').addEventListener('click', () => {
+  if (!manuallyMuted && bgMusic.paused) startMusic();
+});
+syncMusic();
